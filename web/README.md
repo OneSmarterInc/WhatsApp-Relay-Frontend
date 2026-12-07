@@ -1,11 +1,10 @@
-# Relay frontend
+# Archived Vite frontend
 
-Run in PowerShell:
+Reference only. Run the current React Native Web UI from the frontend repository root:
 
 ```powershell
-cd "C:\Onesmarter\Wattsapp Relay\frontend"
-npm.cmd ci # Only when installing dependencies
-npm.cmd run dev -- --port 5173
+npm.cmd run setup
+npm.cmd start
 ```
 
-Open http://127.0.0.1:5173/. Start the Django backend separately using `../backend/README.md`. The backend owns `.env`, PostgreSQL data and local AI integration; do not copy backend secrets into the frontend.
+Open http://127.0.0.1:5174/. Old Vite commands are disabled.

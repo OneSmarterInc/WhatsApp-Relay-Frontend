@@ -1,1 +1,17 @@
-{"name":"relay-frontend","private":true,"scripts":{"dev":"npm --prefix mobile start","start":"npm --prefix mobile start","android":"npm --prefix mobile run android","typecheck":"npm --prefix mobile run typecheck","lint":"npm --prefix mobile run lint","build":"npm --prefix mobile run export","preview":"npm --prefix mobile run preview","build:apk":"npm --prefix mobile run build:apk","legacy:web":"npm --prefix web run dev"}}
+{
+  "name": "relay-frontend",
+  "private": true,
+  "scripts": {
+    "dev": "npm run web",
+    "start": "npm run web",
+    "android": "npm --prefix mobile run android",
+    "typecheck": "npm --prefix mobile run typecheck",
+    "lint": "npm --prefix mobile run lint",
+    "build": "npm --prefix mobile run export:web",
+    "preview": "npm --prefix mobile run preview",
+    "build:apk": "npm --prefix mobile run build:apk",
+    "setup": "npm --prefix mobile ci",
+    "web": "npm run build && npm run preview",
+    "build:all": "npm --prefix mobile run export"
+  }
+}

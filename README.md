@@ -1,3 +1,58 @@
+# Relay: web-first React Native frontend
+
+**One active UI:** `mobile/` contains the shared React Native components.
+`web/` is archived reference code; its old Vite commands are disabled.
+Android source and APK build configuration remain available for later mobile work.
+
+## Standard commands (frontend repository root)
+
+```powershell
+npm.cmd run setup
+npm.cmd start
+```
+
+`setup` installs the locked dependencies. `start`, `dev`, and `web` build the current
+web UI, then serve it at **http://127.0.0.1:5174/** with `/api` forwarded to Django
+on port 8000. Start the backend separately. Stop any existing preview with Ctrl+C first.
+These commands use an export, not hot reload: after source changes stop and start again.
+
+`build` exports web only. `preview` serves the existing export. `build:all` exports
+Android and web. `android` and `build:apk` retain the native development/build path.
+
+Both computers should use the same commit, install locked dependencies and rebuild.
+Window width affects layout; local backend databases can contain different chat data.
+
+---
+
+# Use the same UI on every computer
+
+The current app is `mobile/` (React Native + React Native Web). `web/` is the archived
+Vite interface: do not run it when comparing the current Relay UI.
+
+From the frontend repository root, stop any old preview server first:
+
+```powershell
+git pull --ff-only origin main
+npm.cmd --prefix mobile ci
+npm.cmd run build
+npm.cmd run preview
+```
+
+Open **http://127.0.0.1:5174/ask**, then press **Ctrl+Shift+R**. Both computers must
+use the same Git commit (`git rev-parse --short HEAD`). Builds are deliberately not
+committed: pulling source does not rebuild an old `mobile/dist` directory.
+
+For convenience, `npm.cmd run setup` installs the locked mobile dependencies and
+`npm.cmd run web` builds and opens the preview server. The build must succeed before
+preview starts. Run these from the repository root, not the archived `web/` folder.
+
+Compare at the same browser zoom (Ctrl+0) and window width. Mobile and desktop share
+components but intentionally use responsive navigation/history layouts. Each local
+backend has its own database, so chats, history and cards can differ even with identical UI.
+Do not copy `.env`, credentials, or private chat data merely to compare appearance.
+
+---
+
 # Relay frontend — React Native
 
 The default frontend is now the Expo/React Native Android app in `mobile/`. The previous React/Vite application is preserved in `web/` as a reference and rollback option. The repository root still contains only `backend/` and `frontend/`.
@@ -47,7 +102,7 @@ npm.cmd run build
 npm.cmd run preview
 ```
 
-Open http://127.0.0.1:5174/. This is React Native Web rendering the same components, not an Android emulator. The loopback preview server proxies API requests to Django on port 8000. Browser-preview tokens are memory-only and clear on reload. Android tokens are persisted in Expo SecureStore.
+Open http://127.0.0.1:5174/. This is React Native Web rendering the same components, not an Android emulator. The loopback preview server proxies API requests to Django on port 8000. Browser authentication uses the Django session cookie. Android tokens are persisted in Expo SecureStore.
 
 ## Verification
 

@@ -36,7 +36,8 @@
     "typecheck": "tsc --noEmit",
     "export": "expo export --platform android --platform web",
     "preview": "node preview.cjs",
-    "build:apk": "npx eas-cli@latest build --platform android --profile preview"
+    "build:apk": "npx eas-cli@latest build --platform android --profile preview",
+    "export:web": "expo export --platform web"
   },
   "private": true
 }
