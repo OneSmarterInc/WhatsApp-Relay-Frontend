@@ -13,7 +13,7 @@ function TopicIcon({ name, kind }: { name: string; kind?: string }) {
 }
 export function Topics({ explore = false }: { explore?: boolean }) {
   const { width } = useWindowDimensions();
-  const [topics, setTopics] = useState<Topic[]>([]), [busy, setBusy] = useState(true), [status, setStatus] = useState("Preparing your topics…"), [error, setError] = useState(""), [run, setRun] = useState(0), [selected, setSelected] = useState<Topic | null>(null);
+  const [topics, setTopics] = useState<Topic[]>([]), [busy, setBusy] = useState(true), [status, setStatus] = useState("Preparing your topics…"), [error, setError] = useState(""), [request, setRequest] = useState({ queue: false }), [selected, setSelected] = useState<Topic | null>(null);
   useEffect(() => {
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -22,7 +22,7 @@ export function Topics({ explore = false }: { explore?: boolean }) {
       setBusy(true); setError(""); setStatus("Preparing your topics…");
       try {
         for (let i = 0; active; i++) {
-          const d = await api<{ status: string; phase: string; remaining: number; progress: {stage?: string; completed?: number; total?: number}; worker_activity: string; heartbeat_at?: string; last_saved_at?: string; error?: string; message_count: number; ungrouped_count: number; topics: Topic[] }>("processing/", i === 0 && run > 0 ? "POST" : "GET", i === 0 && run > 0 ? {} : undefined);
+          const d = await api<{ status: string; phase: string; remaining: number; progress: {stage?: string; completed?: number; total?: number}; worker_activity: string; heartbeat_at?: string; last_saved_at?: string; error?: string; message_count: number; ungrouped_count: number; topics: Topic[] }>("processing/", i === 0 && request.queue ? "POST" : "GET", i === 0 && request.queue ? {} : undefined);
           if (!active) return;
           setTopics(d.topics);
           if (d.status === "failed") { setError(d.error || "Processing paused. Retry processing."); setStatus("Progress saved."); return; }
@@ -37,13 +37,14 @@ export function Topics({ explore = false }: { explore?: boolean }) {
           setStatus(`${progress.stage || d.phase} · ${count} · ${activity}${saved}. You can leave this page.`);
           await new Promise<void>(resolve => { resume = resolve; timer = setTimeout(resolve, 5000); });
         }
-      } catch (e) { if (active) { setStatus("Topic discovery paused. Your progress is saved."); setError((e as Error).message); } }
+      } catch (e) { if (active) { setStatus("Could not check grouping progress. The worker can continue in the background."); setError((e as Error).message); } }
       finally { if (active) setBusy(false); }
     }
     void prepare(); return () => { active = false; clearTimeout(timer); resume?.(); };
-  }, [run]);
+  }, [request]);
   return <View style={{ gap: 16 }}>
-    <View style={s.between}><View style={{ flex: 1, gap: 12 }}><Text style={s.label}>CONNECTED CONVERSATIONS</Text><Text style={[s.h2, { fontSize: 18 }]}>{explore ? "Explore by topic" : "Discover your topics"}</Text></View><Button secondary title="Refresh topics" busy={busy} onPress={() => setRun(x => x + 1)} /></View>
+    <View style={s.between}><View style={{ flex: 1, gap: 12 }}><Text style={s.label}>CONNECTED CONVERSATIONS</Text><Text style={[s.h2, { fontSize: 18 }]}>{explore ? "Explore by topic" : "Discover your topics"}</Text></View><Button secondary title="Refresh topics" busy={busy} onPress={() => setRequest({ queue: true })} /></View>
+    {error && <Button secondary title="Check processing status" onPress={() => setRequest({ queue: false })} />}
     <Button secondary title="Tasks, history, ungrouped messages & relationship map" onPress={() => router.push("/tools")} /><Text accessibilityLiveRegion="polite" style={s.muted}>{status}</Text><ErrorNote text={error} />
     {!busy && !topics.length && !error && <View style={[s.card, { padding: 28 }]}><TopicIcon name="topics" /><Text style={s.h2}>Your conversations, connected.</Text><Text style={s.muted}>Topics appear when your messages contain an identifiable project or subject. Browse all original messages in Explore.</Text></View>}
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 16 }}>{topics.map(t => <View key={t.id} style={[s.card, { width: width > 1100 ? "31.8%" : width >= 700 ? "48%" : "100%", gap: 16, padding: 22 }]}>
@@ -72,14 +73,23 @@ function TopicDetails({ topic, onClose }: { topic: Topic; onClose: () => void })
     return () => { active = false; };
   }, [offset, topic.id]);
   function paginate(next: number) { setBusy(true); setRows([]); setError(""); setOffset(next); }
-  return <View style={[s.card, { marginTop: 8 }]}><View style={{ gap: 18 }}>
-    <Button secondary title="Close sources" onPress={onClose} /><Text style={s.title}>{topic.name}</Text><Text style={s.label}>SUMMARY EVIDENCE</Text>
-    {topic.summary?.results.map((m, i) => <Source key={m.id + ":" + i} message={m} />)}
-    <Text style={s.h2}>All topic messages</Text><ErrorNote text={error} />
-    <View style={[s.between, { flexWrap: "wrap" }]}><Button secondary title="Previous" disabled={!offset || busy} onPress={() => paginate(Math.max(0, offset - 30))} /><Text style={s.muted}>{count ? offset + 1 : 0}–{Math.min(offset + 30, count)} / {count}</Text><Button secondary title="Next" disabled={offset + 30 >= count || busy} onPress={() => paginate(offset + 30)} /></View>
-    {busy && <Text style={s.muted}>Loading original messages…</Text>}
-    {rows.map(m => <Source key={m.id} message={m} />)}
-  </View></View>;
+  return <Modal visible animationType="slide" onRequestClose={onClose}>
+    <View style={{ flex: 1, backgroundColor: C.soft }}>
+      <View style={{ padding: 16, alignItems: "flex-start" }}>
+        <Button secondary title="Close sources" onPress={onClose} />
+      </View>
+      <ScrollView contentContainerStyle={{ padding: 16, gap: 18, width: "100%", maxWidth: 900, alignSelf: "center" }}>
+        <Text style={s.title}>{topic.name}</Text>
+        <Text style={s.label}>SUMMARY EVIDENCE</Text>
+        {!topic.summary?.results.length && <Text style={s.muted}>No summary sources are available yet.</Text>}
+        {topic.summary?.results.map((m, i) => <Source key={m.id + ":" + i} message={m} />)}
+        <Text style={s.h2}>All topic messages</Text><ErrorNote text={error} />
+        <View style={[s.between, { flexWrap: "wrap" }]}><Button secondary title="Previous" disabled={!offset || busy} onPress={() => paginate(Math.max(0, offset - 30))} /><Text style={s.muted}>{count ? offset + 1 : 0}–{Math.min(offset + 30, count)} / {count}</Text><Button secondary title="Next" disabled={offset + 30 >= count || busy} onPress={() => paginate(offset + 30)} /></View>
+        {busy && <Text style={s.muted}>Loading original messages…</Text>}
+        {rows.map(m => <Source key={m.id} message={m} />)}
+      </ScrollView>
+    </View>
+  </Modal>;
 }
 function Heading({ mode }: { mode: "discover" | "explore" | "ask" }) {
   const { width } = useWindowDimensions();
