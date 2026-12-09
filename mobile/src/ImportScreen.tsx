@@ -1,17 +1,21 @@
 import React, { useState } from "react";
-import { Text, View, Pressable } from "react-native";
+import { Text, View, Pressable, Modal, ScrollView, useWindowDimensions } from "react-native";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import * as DocumentPicker from "expo-document-picker";
 import { api } from "./api";
-import { Button, ErrorNote, Field, Page, s, Source } from "./ui";
+import { Button, C, ErrorNote, Field, s, Source } from "./ui";
 import { Chat, Preview } from "./types";
 import { Scope } from "./Workspace";
 export function ImportScreen({
   chats,
   onImported,
+  onClose,
 }: {
   chats: Chat[];
   onImported: () => void;
+  onClose: () => void;
 }) {
+  const { width, height } = useWindowDimensions();
   const [name, setName] = useState(""),
     [zone, setZone] = useState("Asia/Kolkata"),
     [order, setOrder] = useState("DMY"),
@@ -64,10 +68,22 @@ export function ImportScreen({
     setPreview(await api<Preview>("imports/preview/", "POST", form));
     setNotice("Preview ready. Check the dates before saving.");
   }
+  async function close() {
+    if (busy) return;
+    if (preview) {
+      await run(async () => { await api(`imports/${preview.id}/`, "DELETE"); onClose(); });
+    } else onClose();
+  }
   return (
-    <Page>
-      <Text style={s.label}>BRING YOUR CHATS ALONG</Text>
-      <Text style={s.title}>A clearer picture starts here.</Text>
+    <Modal visible transparent animationType="fade" onRequestClose={() => void close()}>
+      <View style={{ flex: 1, backgroundColor: "rgba(15,40,35,0.48)", justifyContent: "center", alignItems: "center", padding: width < 600 ? 10 : 28 }}>
+      <View accessibilityViewIsModal style={{ width: "100%", maxWidth: 760, maxHeight: height - (width < 600 ? 20 : 56), backgroundColor: C.card, borderRadius: 20, overflow: "hidden", borderWidth: 1, borderColor: C.line }}>
+        <View style={[s.between, { padding: 20, borderBottomWidth: 1, borderColor: C.line }]}>
+          <View style={[s.row, { flex: 1, flexWrap: "nowrap" }]}><View style={{ backgroundColor: C.soft, borderRadius: 12, padding: 12 }}><Ionicons name="cloud-upload-outline" color={C.teal} size={24} /></View><View style={{ flex: 1 }}><Text style={s.h2}>Import a conversation</Text><Text style={[s.muted, { fontSize: 12 }]}>Your chats, with their original context.</Text></View></View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Close import" accessibilityState={{ disabled: busy }} disabled={busy} onPress={() => void close()} style={{ padding: 12, minHeight: 44, minWidth: 44, opacity: busy ? 0.4 : 1 }}><Ionicons name="close" size={23} color={C.ink} /></Pressable>
+        </View>
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: width < 600 ? 16 : 24, gap: 16 }}>
+        <View style={[s.row, { gap: 12 }]}>{["Choose file", "Review & import"].map((label, i) => <View key={label} style={[s.row, { flex: 1, padding: 10, borderRadius: 9, backgroundColor: (preview ? i === 1 : i === 0) ? C.soft : C.bg }]}><Text style={[s.label, { fontSize: 11 }]}>{i + 1}</Text><Text style={[s.body, { fontSize: 13 }]}>{label}</Text></View>)}</View>
       <Text style={s.muted}>
         In WhatsApp, export a conversation without media. Choose its TXT file
         below.
@@ -80,7 +96,7 @@ export function ImportScreen({
       )}
       {!preview ? (
         <View style={s.card}>
-          <Text style={s.h2}>Import destination</Text>
+          <Text style={s.h2}>Conversation details</Text>
           <Text style={s.muted}>For an updated export, select the same conversation to skip messages already saved.</Text>
           <Scope label="Save to" emptyLabel="New conversation" chats={chats} value={destination} onChange={setDestination} />
           <Field
@@ -95,7 +111,8 @@ export function ImportScreen({
             {["DMY", "MDY"].map((v) => (
               <Pressable
                 accessibilityRole="radio"
-                accessibilityState={{ checked: order === v }}
+                accessibilityState={{ checked: order === v, disabled: busy }}
+                disabled={busy}
                 key={v}
                 onPress={() => setOrder(v)}
                 style={[s.chip, order === v && s.selected]}
@@ -106,6 +123,7 @@ export function ImportScreen({
               </Pressable>
             ))}
           </View>
+          <Text accessibilityLiveRegion="polite" style={[s.muted, { fontSize: 12 }]}>{order === "DMY" ? "Selected: Day / Month / Year — 23/11/2026 means 23 November." : "Selected: Month / Day / Year — 11/23/2026 means 23 November."}</Text>
           <Field
             label="Export timezone"
             value={zone}
@@ -113,6 +131,8 @@ export function ImportScreen({
             autoCapitalize="none"
             placeholder="Asia/Kolkata"
           />
+          <View style={{ padding: 18, gap: 10, borderWidth: 1, borderStyle: "dashed", borderColor: C.teal, borderRadius: 12, backgroundColor: C.bg }}>
+          <View style={s.row}><Ionicons name={file ? "document-text-outline" : "cloud-upload-outline"} color={C.teal} size={24} /><Text style={s.h2}>{file ? "File selected" : "Add your WhatsApp export"}</Text></View>
           <Button
             secondary
             title={file ? file.name : "Choose TXT export"}
@@ -123,6 +143,8 @@ export function ImportScreen({
             UTF-8 text · Up to 2 MB · Uploaded to your Relay server. ZIP and
             media are not supported.
           </Text>
+          </View>
+          {!file && <Text style={[s.muted, { fontSize: 12 }]}>Choose a TXT file and enter a chat name to enable preview.</Text>}
           <Button
             title="Preview import"
             busy={busy}
@@ -189,6 +211,10 @@ export function ImportScreen({
           </View>
         </View>
       )}
-    </Page>
+      <View style={[s.row, { flexWrap: "nowrap" }]}><Ionicons name="shield-checkmark-outline" color={C.teal} size={18} /><Text style={[s.muted, { flex: 1, fontSize: 12 }]}>Private to your account. Nothing is added to your library until you confirm.</Text></View>
+        </ScrollView>
+      </View>
+      </View>
+    </Modal>
   );
 }
